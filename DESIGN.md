@@ -1,6 +1,6 @@
 # Design system
 
-**Status:** draft. The owner chose the direction "Print table" on 2027-01-02. The details below are waiting for approval.
+**Status:** agreed with the owner on 2027-01-02. The prototype may still adjust the fade values, and changes are listed at the end.
 
 ## Direction
 
@@ -129,4 +129,4 @@ Nothing is built yet. Each row gets a location when its component is added.
 
 | Date | Change | Reason |
 | --- | --- | --- |
-| 2027-01-02 | First draft, from the direction "Print table" | Chosen by the owner from three directions |
+| 2027-01-02 | First version, from the direction "Print table" | Chosen and approved by the owner |
