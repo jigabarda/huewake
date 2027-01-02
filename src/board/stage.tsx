@@ -12,7 +12,7 @@ type Size = { width: number; height: number };
 
 /** The board's page, as large as fits. Pinch or the buttons bring it closer, and a finger on an empty part moves it. */
 export function Stage({ label, focus, onPressEmpty, children }: {
-  label: string; focus: { x: number; y: number } | undefined; onPressEmpty: () => void; children: (page: Size, zoom: SharedValue<number>) => ReactNode;
+  label: string; focus: { x: number; y: number } | undefined; onPressEmpty: () => void; children: (page: Size, zoom: SharedValue<number>, zoomed: number) => ReactNode;
 }) {
   const c = useTheme();
   const still = useReducedMotion();
@@ -77,7 +77,7 @@ export function Stage({ label, focus, onPressEmpty, children }: {
       {room && (
         <GestureDetector gesture={gesture}>
           <View collapsable={false} style={styles.middle}>
-            <Animated.View key={page.width} accessibilityLabel={label} style={[page, styles.page, { backgroundColor: c.table }, move]}>{children(page, zoom)}</Animated.View>
+            <Animated.View key={page.width} accessibilityLabel={label} style={[page, styles.page, { backgroundColor: c.table }, move]}>{children(page, zoom, zoomed)}</Animated.View>
           </View>
         </GestureDetector>
       )}

@@ -42,6 +42,17 @@ test("a goal without steps is done or not done, and steps take over once added",
   assert.equal(progress(now()), 0);
 });
 
+test("a goal is celebrated only once", () => {
+  const { store, goal, now } = withGoal();
+  store.setGoalDone(goal, true);
+  assert.equal(now().celebratedAt, null);
+  assert.equal(store.celebrate(goal), true);
+  store.setGoalDone(goal, false);
+  store.setGoalDone(goal, true);
+  assert.equal(store.celebrate(goal), false);
+  assert.notEqual(now().celebratedAt, null);
+});
+
 test("steps keep their order, and a deleted one goes back where it was", () => {
   const { store, goal, now } = withGoal();
   const [a, b, c] = ["a", "b", "c"].map((text) => store.addStep(goal, text)) as [string, string, string];

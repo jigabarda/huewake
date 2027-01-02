@@ -63,6 +63,8 @@ export const VERSIONS: readonly string[] = [
   ) STRICT;
   CREATE INDEX steps_goal ON steps(goal_id, position);
   `,
+  // A goal is celebrated once, even when a step is unticked and ticked again.
+  `ALTER TABLE goals ADD COLUMN celebrated_at INTEGER;`,
 ];
 
 /** Brings the database up to date. Each version is saved whole or not at all. */

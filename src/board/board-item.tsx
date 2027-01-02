@@ -1,37 +1,42 @@
-import { Image } from "expo-image";
 import { memo, useEffect, useState } from "react";
-import { StyleSheet, View } from "react-native";
+import { StyleSheet, type TransformsStyle, View } from "react-native";
 import { GestureDetector, usePanGesture, usePinchGesture, useRotationGesture, useSimultaneousGestures, useTapGesture } from "react-native-gesture-handler";
 import Animated, { type SharedValue, useAnimatedStyle, useReducedMotion, useSharedValue, withSpring, withTiming } from "react-native-reanimated";
 import { scheduleOnRN, scheduleOnUI } from "react-native-worklets";
-import heldShadow from "../../assets/images/held-shadow.png";
+import { Around } from "@/alive/around";
+import type { Clock } from "@/alive/clock";
+import { useLife } from "@/alive/use-life";
 import type { Goal } from "@/data/goals";
 import { type Item, MAX_WIDTH, MIN_WIDTH } from "@/data/items";
 import type { Photo } from "@/data/store";
 import { useTheme } from "@/design/theme";
 import { motion, radius } from "@/design/tokens";
+import { progress } from "@/goals/progress";
 import { Card } from "./card";
 import { nearestTurn, settleTurn, shownAspect } from "./layout";
 
 export type Place = Pick<Item, "x" | "y" | "width" | "turn">;
 type Props = {
-  item: Item; photo: Photo | undefined; goal: Goal | undefined; label: string; page: { width: number; height: number }; zoom: SharedValue<number>; selected: boolean; failures: number;
+  item: Item; photo: Photo | undefined; goal: Goal | undefined; label: string; page: { width: number; height: number }; zoom: SharedValue<number>; close: boolean; clock: Clock; selected: boolean; failures: number;
   onPress: (id: string) => void; onPickUp: (id: string) => void; onPlace: (id: string, place: Place) => void;
 };
 
 /** One thing on the board. Fingers move it directly, and its new place is saved once, when the last finger lifts. */
-export const BoardItem = memo(function BoardItem({ item, photo, goal, label, page, zoom, selected, failures, onPress, onPickUp, onPlace }: Props) {
+export const BoardItem = memo(function BoardItem({ item, photo, goal, label, page, zoom, close, clock, selected, failures, onPress, onPickUp, onPlace }: Props) {
   const c = useTheme();
   const still = useReducedMotion();
   const { id } = item;
   // The size it is drawn at stays the same. Resizing only scales it, so nothing is laid out again under a finger.
   const [base] = useState(() => item.width * page.width);
+  // Photos are loaded for the size they have now, and sharper when the page is brought close.
+  const detail = (close ? 3 : 1.5) * Math.max(1, Math.ceil((item.width * page.width) / base - 0.01));
   const height = base * shownAspect(item, goal !== undefined);
   const x = useSharedValue(item.x);
   const y = useSharedValue(item.y);
   const width = useSharedValue(item.width);
   const turn = useSharedValue(item.turn);
   const lift = useSharedValue(0);
+  const life = useLife(id, goal, clock, base);
   const active = useSharedValue(0);
 
   // Follows what is saved: after undo, after a button, and after an edit that failed.
@@ -55,6 +60,7 @@ export const BoardItem = memo(function BoardItem({ item, photo, goal, label, pag
     "worklet";
     active.set(active.get() + 1);
     if (active.get() > 1) return;
+    clock.hold();
     lift.set(still ? withTiming(1, { duration: 150 }) : withSpring(1, motion.pickUp));
     scheduleOnRN(onPickUp, id);
   };
@@ -62,6 +68,7 @@ export const BoardItem = memo(function BoardItem({ item, photo, goal, label, pag
     "worklet";
     active.set(Math.max(0, active.get() - 1));
     if (active.get() > 0) return;
+    clock.release();
     lift.set(still ? withTiming(0, { duration: 150 }) : withSpring(0, motion.pickUp));
     scheduleOnRN(onPlace, id, { x: x.get(), y: y.get(), width: width.get(), turn: settleTurn(turn.get()) });
   };
@@ -101,48 +108,54 @@ export const BoardItem = memo(function BoardItem({ item, photo, goal, label, pag
   });
   const gesture = useSimultaneousGestures(pan, pinch, rotation, tap);
 
-  const place = useAnimatedStyle(() => ({
-    zIndex: lift.get() > 0.02 ? 1 : 0,
-    transform: [
-      { translateX: x.get() * page.width - base / 2 },
-      { translateY: y.get() * page.height - height / 2 },
-      { rotate: `${turn.get()}rad` },
-      { scale: ((width.get() * page.width) / base) * (1 + (still ? 0 : lift.get() * 0.03)) },
-    ],
-  }));
-  const held = useAnimatedStyle(() => ({ opacity: Math.min(1, Math.max(0, lift.get())) }));
-  // The outline keeps its thickness on screen, however large the item or the page is.
-  const ring = (rings: number) => {
+  // The styles read the moving values themselves: a style is not drawn again for a value that only a helper reads.
+  const at = (to: Place, larger: number): { transform: TransformsStyle["transform"] } => {
     "worklet";
-    const line = (2.5 * base) / (width.get() * page.width * zoom.get());
+    return { transform: [
+      { translateX: to.x * page.width - base / 2 },
+      { translateY: to.y * page.height - height / 2 },
+      { rotate: `${to.turn}rad` },
+      { scale: ((to.width * page.width) / base) * larger },
+    ] };
+  };
+  const place = useAnimatedStyle(() => ({ zIndex: lift.get() > 0.02 ? 1 : 0, ...at({ x: x.get(), y: y.get(), width: width.get(), turn: turn.get() }, 1 + (still ? 0 : lift.get() * 0.03)) }));
+  // The glow lies on the table, under every print.
+  const under = useAnimatedStyle(() => ({ zIndex: -1, ...at({ x: x.get(), y: y.get(), width: width.get(), turn: turn.get() }, 1) }));
+  const shadow = useAnimatedStyle(() => ({ opacity: Math.min(1, Math.max(0, life.depth.get(), lift.get())) }));
+  // The outline keeps its thickness on screen, however large the item or the page is.
+  const ring = (rings: number, scale: number) => {
+    "worklet";
+    const line = (2.5 * base) / (page.width * scale);
     return { borderWidth: line, top: -line * rings, left: -line * rings, right: -line * rings, bottom: -line * rings };
   };
-  const inner = useAnimatedStyle(() => ring(1));
-  const outer = useAnimatedStyle(() => ring(2));
+  const inner = useAnimatedStyle(() => ring(1, width.get() * zoom.get()));
+  const outer = useAnimatedStyle(() => ring(2, width.get() * zoom.get()));
 
   // The gestures sit inside the part that moves. Outside it, they would stay at the page's corner, and screen readers would look there.
   return (
-    <Animated.View
-      collapsable={false} accessible accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ selected }} accessibilityHint={selected && goal ? "Opens the goal" : "Shows the tools for it"}
-      accessibilityActions={[{ name: "activate" }]} onAccessibilityAction={() => onPress(id)}
-      style={[styles.item, { width: base, height }, place]}
-    >
-      <GestureDetector gesture={gesture}>
-        <View collapsable={false} style={{ width: base, height }}>
-          <Animated.View pointerEvents="none" style={[styles.item, { left: base * -0.4, top: height * -0.4, width: base * 1.8, height: height * 1.8 }, held]}>
-            <Image source={heldShadow} contentFit="fill" style={styles.fill} />
-          </Animated.View>
-          <Card item={item} photo={photo} goal={goal} width={base} />
-          {selected && <Animated.View pointerEvents="none" style={[styles.ring, { borderColor: c.surface }, inner]} />}
-          {selected && <Animated.View pointerEvents="none" style={[styles.ring, { borderColor: c.focus }, outer]} />}
-        </View>
-      </GestureDetector>
-    </Animated.View>
+    <>
+      {goal && progress(goal) === 1 && (
+        <Animated.View pointerEvents="none" style={[styles.item, { width: base, height }, under]}><Around what="glow" width={base} height={height} style={life.glow} /></Animated.View>
+      )}
+      <Animated.View
+        collapsable={false} accessible accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ selected }} accessibilityHint={selected && goal ? "Opens the goal" : "Shows the tools for it"}
+        accessibilityActions={[{ name: "activate" }]} onAccessibilityAction={() => onPress(id)}
+        style={[styles.item, { width: base, height }, place]}
+      >
+        <GestureDetector gesture={gesture}>
+          <View collapsable={false} style={{ width: base, height }}>
+            <Around what="shadow" width={base} height={height} style={shadow} />
+            <Card item={item} photo={photo} goal={goal} width={base} life={life} detail={detail} />
+            {selected && <Animated.View pointerEvents="none" style={[styles.ring, { borderColor: c.surface }, inner]} />}
+            {selected && <Animated.View pointerEvents="none" style={[styles.ring, { borderColor: c.focus }, outer]} />}
+          </View>
+        </GestureDetector>
+      </Animated.View>
+    </>
   );
 });
 
 const styles = StyleSheet.create({
   item: { position: "absolute", left: 0, top: 0 },
-  fill: { flex: 1 },
   ring: { position: "absolute", borderRadius: radius.print },
 });

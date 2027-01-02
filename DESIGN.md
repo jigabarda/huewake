@@ -1,6 +1,6 @@
 # Design system
 
-**Status:** agreed with the owner on 2027-01-02. The prototype may still adjust the fade values, and changes are listed at the end.
+**Status:** agreed with the owner on 2027-01-02. Changes are listed at the end.
 
 ## Direction
 
@@ -57,9 +57,9 @@ Color cards offer eight colors: `#1F7F86`, `#E3A62F`, `#C8553D`, `#5B7F4A`, `#3F
 | Level | Shadow | Used for |
 | --- | --- | --- |
 | Flat | 1 down, 2 blur, 22% black | 0 to 49%, and items that are not goals |
-| Lifted | 10 down, 18 blur, 28% black | 50 to 99% |
-| High | 16 down, 28 blur, 34% black | 100% |
-| Held | 24 down, 36 blur, 36% black | The item being dragged |
+| Lifted | The soft shadow picture at half strength, 18% black | 50 to 99% |
+| High | The same at 60%, 22% black. Darker would turn the glow brown | 100% |
+| Held | The same at full strength, 36% black | The item being dragged |
 
 ## Coming alive
 
@@ -74,6 +74,8 @@ Steps must look different from each other, so color rises slowly at first and fa
 
 Shadows and the glow are soft pictures made in advance and stretched to fit. A blur is never drawn live, because it was the main cause of slow movement in the prototype.
 
+On a board, photos are loaded at 1.5 times the size they are shown, or 3 times once the page is enlarged, and a gray or color copy that cannot be seen is left out. Android keeps about 124 MB of pictures ready to draw on a 1080 by 2400 screen. Above that, 30 photos drop from about 45 frames per second to 6.
+
 ## Motion
 
 | Token | Value | Used for |
@@ -82,9 +84,9 @@ Shadows and the glow are soft pictures made in advance and stretched to fit. A b
 | `pickUp` | spring, stiffness 260, damping 22 | Picking up and putting down an item, with a 3% scale |
 | `open` | spring, stiffness 180, damping 24 | A print growing from the board into the goal screen |
 | `develop` | 600 ms, ease-in-out | Color and depth changing after a step is ticked or unticked |
-| `celebrate` | 1600 ms, once per goal | The print lifts, its color blooms from the center, and it settles |
+| `celebrate` | 1600 ms, once per goal | The print lifts, its color opens in a circle from the center, and it settles. Ticking the last step again later does not repeat it |
 | `drift` | 12 s loop, 2% of the picture's width | Goals at 50% or more |
-| `glow` | 6 s loop | Finished goals |
+| `glow` | 6 s loop, between 70% and full strength | Finished goals |
 
 - Gestures interrupt every animation, and the item continues from where it is.
 - Loops stop when off screen, when the app is in the background, and while an item is being dragged.
@@ -102,7 +104,9 @@ A row without a location is not built yet.
 | Sheet | `src/components/sheet.tsx` | menu, form, confirmation | open, with an error |
 | Full-screen message | `src/components/message.tsx` | empty, error | default |
 | Notice | `src/components/notice.tsx` | working, problem, done with Undo | shown, closed |
-| Print | `src/board/card.tsx`, `src/board/board-item.tsx` | photo, text card, color card | selected, held, photo missing, goal with its progress in words. The four progress stages are not built yet |
+| Print | `src/board/card.tsx`, `src/board/board-item.tsx` | photo, text card, color card | selected, held, photo missing, goal at each stage of progress, also in words |
+| Goal picture | `src/alive/alive-picture.tsx` | photo, text card, color card | every stage, the celebration |
+| Glow and shadow | `src/alive/around.tsx` | glow, shadow | moving, still |
 | Page | `src/board/stage.tsx` | default | whole, enlarged, empty board |
 | Item controls | `src/app/board/[id].tsx` | move, size, turn, layer | default, pressed, disabled at a limit |
 | Board preview | `src/board/board-preview.tsx` | default | default, pressed, focus, empty board |
@@ -138,6 +142,7 @@ A row without a location is not built yet.
 
 | Date | Change | Reason |
 | --- | --- | --- |
+| 2027-01-02 | Lighter shadows for lifted and finished prints, and photos loaded at the size they are shown | The glow looked brown, and 30 goals were slow to draw |
 | 2027-01-02 | Undo became a button at the top of a board instead of a bar, and short notices were added | Undo stays in reach after several edits |
 | 2027-01-02 | Glow moved beneath all prints, stages set further apart, shadows made in advance | Found in the 30-photo prototype |
 | 2027-01-02 | First version, from the direction "Print table" | Chosen and approved by the owner |

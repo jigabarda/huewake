@@ -37,4 +37,10 @@ export const type = {
 export const motion = {
   pickUp: { stiffness: 260, damping: 22 },
   press: { duration: 120 },
+  develop: { duration: 600 },
+  /** Replaces movement when the phone asks for less of it. */
+  fade: { duration: 150 },
+  celebrate: { duration: 1600 },
+  /** One loop of the drift. The glow rises and falls twice in it. */
+  drift: { duration: 12000 },
 } as const;

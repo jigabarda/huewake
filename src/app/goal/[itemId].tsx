@@ -1,9 +1,10 @@
-import { selectionAsync } from "expo-haptics";
+import { NotificationFeedbackType, notificationAsync, selectionAsync } from "expo-haptics";
 import { router, useLocalSearchParams } from "expo-router";
 import { type ComponentRef, useCallback, useRef, useState } from "react";
-import { AccessibilityInfo, KeyboardAvoidingView, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import { AccessibilityInfo, Keyboard, KeyboardAvoidingView, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import { useReducedMotion } from "react-native-reanimated";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { Card } from "@/board/card";
+import { AlivePicture } from "@/alive/alive-picture";
 import { Button, IconButton } from "@/components/button";
 import { useAttempt } from "@/components/explain";
 import { Field } from "@/components/field";
@@ -19,12 +20,14 @@ import { GoalSheet } from "@/goals/goal-sheet";
 import { monthWords, progress, progressWords } from "@/goals/progress";
 import { StepRow } from "@/goals/step-row";
 
+const HEADER = 56;
 type Open = "edit" | "remove" | "step" | "step words" | null;
 
 export default function GoalScreen() {
   const { itemId } = useLocalSearchParams<{ itemId: string }>();
   const c = useTheme();
   const store = phoneStore();
+  const still = useReducedMotion();
   const window = useWindowDimensions();
   const found = useStore(useCallback((s) => {
     const goal = s.goal(itemId);
@@ -34,6 +37,8 @@ export default function GoalScreen() {
   const [open, setOpen] = useState<Open>(null);
   const [stepId, setStepId] = useState<string | null>(null);
   const [words, setWords] = useState("");
+  const [party, setParty] = useState(0);
+  const [scrolled, setScrolled] = useState(false);
   const [deleted, setDeleted] = useState<Step | null>(null);
   const { problem, setProblem, attempt } = useAttempt();
   const adding = useAttempt();
@@ -54,10 +59,18 @@ export default function GoalScreen() {
   // As large as fits, leaving room for the first steps below it.
   const width = Math.min(window.width - space.xl * 2, (window.height * 0.42) / item.aspect, 420);
 
+  /** After a step or the goal is ticked or unticked. The first time a goal is reached, it is celebrated. */
   const tell = () => {
     const now = store.goal(itemId);
-    if (now) AccessibilityInfo.announceForAccessibility(progressWords(now));
-    selectionAsync().catch(() => {});
+    if (!now) return;
+    let first = false;
+    if (progress(now) === 1) attempt(() => { first = store.celebrate(now.id); });
+    AccessibilityInfo.announceForAccessibility(first ? `You did it. ${now.title} is done.` : progressWords(now));
+    setParty((n) => (first ? n + 1 : 0));
+    if (!first) return void selectionAsync().catch(() => {});
+    Keyboard.dismiss();
+    scroll.current?.scrollTo({ y: 0, animated: !still });
+    notificationAsync(NotificationFeedbackType.Success).catch(() => {});
   };
   const addStep = () => {
     if (!adding.attempt(() => void store.addStep(goal.id, words))) return;
@@ -69,15 +82,15 @@ export default function GoalScreen() {
   return (
     <SafeAreaView style={[styles.fill, { backgroundColor: c.background }]}>
       <KeyboardAvoidingView behavior="padding" style={styles.fill}>
-        <View style={styles.header}>
+        <View style={[styles.header, scrolled && { backgroundColor: c.background }]}>
           <IconButton icon="chevron-left" label="Back to the board" onPress={() => router.back()} />
           <View style={styles.fill} />
           <IconButton icon="pencil" label="Edit goal" onPress={() => setOpen("edit")} />
           <IconButton icon="trash-2" label="Remove goal" onPress={() => setOpen("remove")} />
         </View>
-        <ScrollView ref={scroll} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
+        <ScrollView ref={scroll} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content} scrollEventThrottle={16} onScroll={(e) => setScrolled(e.nativeEvent.contentOffset.y > space.s)}>
           <View accessible accessibilityRole="image" accessibilityLabel={`Picture for ${goal.title}`} style={styles.picture}>
-            <Card item={item} photo={photo} width={width} size="large" />
+            <AlivePicture item={item} photo={photo} goal={goal} width={width} party={party} />
           </View>
           <View style={styles.words}>
             <Text accessibilityRole="header" style={[type.goal, { color: c.text }]}>{goal.title}</Text>
@@ -86,7 +99,7 @@ export default function GoalScreen() {
           </View>
 
           <View style={styles.steps}>
-            <Text accessibilityRole="header" style={[type.heading, { color: done ? c.mark : c.text }]}>{progressWords(goal)}</Text>
+            <Text accessibilityRole="header" style={[type.heading, { color: done ? c.mark : c.text }]}>{done && party > 0 ? "Done. You did it." : progressWords(goal)}</Text>
             {goal.steps.length === 0 && (
               <>
                 <Text style={[type.body, { color: c.textMuted }]}>{done ? "You finished this one." : "Add small steps below, or mark the goal as done when you get there."}</Text>
@@ -142,8 +155,9 @@ export default function GoalScreen() {
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  header: { flexDirection: "row", alignItems: "center", paddingHorizontal: space.s, minHeight: 56 },
-  content: { paddingHorizontal: space.xl, paddingBottom: space.xxl, gap: space.xl },
+  // Lies over the top of the page, so the glow of a finished goal is not cut off below it.
+  header: { position: "absolute", zIndex: 1, top: 0, left: 0, right: 0, flexDirection: "row", alignItems: "center", paddingHorizontal: space.s, minHeight: HEADER },
+  content: { paddingHorizontal: space.xl, paddingTop: HEADER + space.s, paddingBottom: space.xxl, gap: space.xl },
   picture: { alignItems: "center" },
   words: { gap: space.s },
   steps: { gap: space.xs },

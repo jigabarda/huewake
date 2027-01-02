@@ -3,6 +3,8 @@ import { router, useLocalSearchParams } from "expo-router";
 import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import { AccessibilityInfo, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { useClock } from "@/alive/clock";
+import { movesAt } from "@/alive/look";
 import { BoardItem, type Place } from "@/board/board-item";
 import { openSpot, printAspect, startWidth, textAspect, topLayer } from "@/board/layout";
 import { CameraDeniedSheet, ColorSheet, ItemsSheet, nameOf, PhotoSheet } from "@/board/sheets";
@@ -19,6 +21,7 @@ import { phoneStore } from "@/data/phone-store";
 import { useTheme } from "@/design/theme";
 import { space, type } from "@/design/tokens";
 import { GoalSheet } from "@/goals/goal-sheet";
+import { progress } from "@/goals/progress";
 import { forgetPicked, fromCamera, fromGallery } from "@/photos/add";
 import { savePhoto } from "@/photos/photos";
 
@@ -30,6 +33,7 @@ export default function BoardScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const c = useTheme();
   const { board, items, photos, goals, edit, undo, canUndo, problem, setProblem, failures } = useBoard(id);
+  const clock = useClock([...goals.values()].some((g) => movesAt(progress(g))));
   const [open, setOpen] = useState<Open>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [adjusting, setAdjusting] = useState(false);
@@ -157,7 +161,7 @@ export default function BoardScreen() {
         {/* The extra buttons cover the bottom of the board, so an item there is shown higher up. */}
         <View style={[styles.screen, selected && adjusting && selected.y > 0.5 && styles.raised]}>
           <Stage label={items.length === 0 ? "Empty board" : board.title} focus={selected} onPressEmpty={pressEmpty}>
-            {(page, zoom) => (
+            {(page, zoom, zoomed) => (
               <>
                 {items.length === 0 && (
                   <View pointerEvents="none" style={styles.empty}>
@@ -167,7 +171,7 @@ export default function BoardScreen() {
                 )}
                 {items.map((item) => (
                   <BoardItem
-                    key={item.id} item={item} photo={item.kind === "photo" ? photos.get(item.photoId) : undefined} goal={goals.get(item.id)} label={nameOf(item, items, goals.get(item.id))} page={page} zoom={zoom}
+                    key={item.id} item={item} photo={item.kind === "photo" ? photos.get(item.photoId) : undefined} goal={goals.get(item.id)} label={nameOf(item, items, goals.get(item.id))} page={page} zoom={zoom} close={zoomed > 1.5} clock={clock}
                     selected={item.id === selectedId} failures={failures} onPress={press} onPickUp={pickUp} onPlace={place}
                   />
                 ))}
