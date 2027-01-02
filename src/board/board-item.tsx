@@ -5,27 +5,28 @@ import { GestureDetector, usePanGesture, usePinchGesture, useRotationGesture, us
 import Animated, { type SharedValue, useAnimatedStyle, useReducedMotion, useSharedValue, withSpring, withTiming } from "react-native-reanimated";
 import { scheduleOnRN, scheduleOnUI } from "react-native-worklets";
 import heldShadow from "../../assets/images/held-shadow.png";
+import type { Goal } from "@/data/goals";
 import { type Item, MAX_WIDTH, MIN_WIDTH } from "@/data/items";
 import type { Photo } from "@/data/store";
 import { useTheme } from "@/design/theme";
 import { motion, radius } from "@/design/tokens";
 import { Card } from "./card";
-import { nearestTurn, settleTurn } from "./layout";
+import { nearestTurn, settleTurn, shownAspect } from "./layout";
 
 export type Place = Pick<Item, "x" | "y" | "width" | "turn">;
 type Props = {
-  item: Item; photo: Photo | undefined; label: string; page: { width: number; height: number }; zoom: SharedValue<number>; selected: boolean; failures: number;
+  item: Item; photo: Photo | undefined; goal: Goal | undefined; label: string; page: { width: number; height: number }; zoom: SharedValue<number>; selected: boolean; failures: number;
   onPress: (id: string) => void; onPickUp: (id: string) => void; onPlace: (id: string, place: Place) => void;
 };
 
 /** One thing on the board. Fingers move it directly, and its new place is saved once, when the last finger lifts. */
-export const BoardItem = memo(function BoardItem({ item, photo, label, page, zoom, selected, failures, onPress, onPickUp, onPlace }: Props) {
+export const BoardItem = memo(function BoardItem({ item, photo, goal, label, page, zoom, selected, failures, onPress, onPickUp, onPlace }: Props) {
   const c = useTheme();
   const still = useReducedMotion();
   const { id } = item;
   // The size it is drawn at stays the same. Resizing only scales it, so nothing is laid out again under a finger.
   const [base] = useState(() => item.width * page.width);
-  const height = base * item.aspect;
+  const height = base * shownAspect(item, goal !== undefined);
   const x = useSharedValue(item.x);
   const y = useSharedValue(item.y);
   const width = useSharedValue(item.width);
@@ -122,7 +123,7 @@ export const BoardItem = memo(function BoardItem({ item, photo, label, page, zoo
   // The gestures sit inside the part that moves. Outside it, they would stay at the page's corner, and screen readers would look there.
   return (
     <Animated.View
-      collapsable={false} accessible accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ selected }} accessibilityHint="Shows the tools for it"
+      collapsable={false} accessible accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ selected }} accessibilityHint={selected && goal ? "Opens the goal" : "Shows the tools for it"}
       accessibilityActions={[{ name: "activate" }]} onAccessibilityAction={() => onPress(id)}
       style={[styles.item, { width: base, height }, place]}
     >
@@ -131,7 +132,7 @@ export const BoardItem = memo(function BoardItem({ item, photo, label, page, zoo
           <Animated.View pointerEvents="none" style={[styles.item, { left: base * -0.4, top: height * -0.4, width: base * 1.8, height: height * 1.8 }, held]}>
             <Image source={heldShadow} contentFit="fill" style={styles.fill} />
           </Animated.View>
-          <Card item={item} photo={photo} width={base} />
+          <Card item={item} photo={photo} goal={goal} width={base} />
           {selected && <Animated.View pointerEvents="none" style={[styles.ring, { borderColor: c.surface }, inner]} />}
           {selected && <Animated.View pointerEvents="none" style={[styles.ring, { borderColor: c.focus }, outer]} />}
         </View>

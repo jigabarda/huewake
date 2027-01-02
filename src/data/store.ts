@@ -1,4 +1,5 @@
 import { type Db, HuewakeError } from "./db.ts";
+import { createGoals } from "./goals.ts";
 import { type Change, cleanText, type Item, keepOnPage } from "./items.ts";
 
 export type Board = { id: string; title: string; position: number; createdAt: number; updatedAt: number };
@@ -68,6 +69,8 @@ export function createStore(db: Db, { now, newId }: Tools) {
       return () => void listeners.delete(tell);
     },
 
+    ...createGoals(db, { now, newId }, changed),
+
     boards,
 
     createBoard(title: string): string {
@@ -103,11 +106,16 @@ export function createStore(db: Db, { now, newId }: Tools) {
       changed();
     },
 
-    /** Deletes a board and everything on it. Its photos are cleared by `forgetUnusedPhotos` later. */
+    /** Deletes a board and everything on it. Its photos are cleared by `forgetUnused` later. */
     deleteBoard(id: string): void {
-      db.run("DELETE FROM boards WHERE id = ?", id);
+      db.transaction(() => {
+        db.run("DELETE FROM goals WHERE item_id IN (SELECT id FROM items WHERE board_id = ?)", id);
+        db.run("DELETE FROM boards WHERE id = ?", id);
+      });
       changed();
     },
+
+    item: (id: string): Item | undefined => db.all<ItemRow>("SELECT * FROM items WHERE id = ?", id).map(toItem)[0],
 
     items: (boardId: string): Item[] => db.all<ItemRow>("SELECT * FROM items WHERE board_id = ? ORDER BY layer, id", boardId).map(toItem),
 
@@ -137,10 +145,11 @@ export function createStore(db: Db, { now, newId }: Tools) {
     },
 
     /**
-     * Forgets photos that no item uses, and returns the files that are still needed.
-     * Call it only when the app starts: until then, undo may bring a deleted photo back.
+     * Forgets photos that no item uses and goals whose item is gone, and returns the photo files that are still needed.
+     * Call it only when the app starts: until then, undo may bring a deleted item back.
      */
-    forgetUnusedPhotos(): Set<string> {
+    forgetUnused(): Set<string> {
+      db.run("DELETE FROM goals WHERE item_id NOT IN (SELECT id FROM items)");
       db.run("DELETE FROM photos WHERE id NOT IN (SELECT photo_id FROM items WHERE photo_id IS NOT NULL)");
       return new Set(db.all<{ file: string }>("SELECT file FROM photos").map((p) => p.file));
     },

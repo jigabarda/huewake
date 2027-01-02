@@ -1,13 +1,10 @@
 import { useCallback, useState } from "react";
 import { AccessibilityInfo } from "react-native";
-import { HuewakeError } from "@/data/db";
+import { explain } from "@/components/explain";
 import { History } from "@/data/history";
 import type { Change } from "@/data/items";
 import { phoneStore } from "@/data/phone-store";
 import { useStore } from "@/data/use-store";
-
-export const explain = (error: unknown): string =>
-  error instanceof HuewakeError ? error.message : "This could not be saved. Your phone may be out of space. Free some up, then try again.";
 
 /** One board, and every way to change it. Each edit is saved at once and can be undone until the board is closed. */
 export function useBoard(id: string) {
@@ -15,6 +12,7 @@ export function useBoard(id: string) {
   const board = useStore(useCallback((s) => s.boards().find((b) => b.id === id), [id]));
   const items = useStore(useCallback((s) => s.items(id), [id]));
   const photos = useStore(useCallback((s) => s.photos(id), [id]));
+  const goals = useStore(useCallback((s) => s.goals(id), [id]));
   const [history] = useState(() => new History());
   const [canUndo, setCanUndo] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
@@ -53,5 +51,5 @@ export function useBoard(id: string) {
     AccessibilityInfo.announceForAccessibility("Undone");
   }, [store, id, history, fail]);
 
-  return { board, items, photos, edit, undo, canUndo, problem, setProblem, failures };
+  return { board, items, photos, goals, edit, undo, canUndo, problem, setProblem, failures };
 }

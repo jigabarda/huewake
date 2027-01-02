@@ -17,6 +17,10 @@ export function printAspect(photo: { width: number; height: number }): number {
   return (photo.height / photo.width) * (1 - BORDER * 2) + BORDER * 2;
 }
 
+/** The strip under a goal's picture that says how far it is, as a fraction of the item's width. */
+export const CAPTION = 0.12;
+export const shownAspect = (item: Pick<Item, "aspect">, isGoal: boolean): number => item.aspect + (isGoal ? CAPTION : 0);
+
 /** A starting width that gives tall and wide photos about the same area. */
 export function startWidth(aspect: number): number {
   return Math.min(0.6, Math.max(0.24, 0.4 / Math.sqrt(aspect)));
