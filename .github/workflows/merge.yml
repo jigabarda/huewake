@@ -1,0 +1,101 @@
+name: Merge
+
+# Owned by the project charter. Change it there; updates replace this file.
+# Merges pull requests into development once every check passes. No review is needed there;
+# a person reviews the promotion to main. Keep a pull request as a draft to hold it back.
+#
+# It runs from the default branch, development, so a pull request cannot change its own gate.
+# GitHub also refuses to let it merge changes to workflow files. An agent or the owner does those.
+on:
+  workflow_run:
+    workflows: [CI, Charter]
+    types: [completed]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+  actions: write # starts Promote, because merges made here do not trigger other workflows
+  checks: read
+  statuses: read
+
+concurrency:
+  group: merge
+  cancel-in-progress: false
+
+jobs:
+  development:
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.conclusion == 'success')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      OWNER: ${{ github.repository_owner }}
+    steps:
+      - name: Merge what is ready
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          gh pr list --base development --state open --limit 100 --json \
+            number,headRefName,headRefOid,isDraft,isCrossRepository,mergeable,reviewDecision,author,statusCheckRollup > prs.json
+
+          # One line per pull request: number, commit, branch, author, and why it has to wait.
+          jq -r '
+            def checks:
+              [.statusCheckRollup[] | {
+                name: (if .context then .context else "\(.workflowName)/\(.name)" end),
+                at: (.startedAt // ""),
+                result: (if .context then .state
+                  elif .status == "COMPLETED" then .conclusion
+                  else "PENDING" end)
+              }]
+              | group_by(.name)
+              | map(if any(.result == "PENDING") then .[0] + {result: "PENDING"} else max_by(.at) end);
+            sort_by(.number)[] | checks as $checks
+            | [.number, .headRefOid, .headRefName, .author.login,
+                (if .isDraft then "draft"
+                elif .isCrossRepository then "from a fork"
+                elif .mergeable == "CONFLICTING" then "has conflicts"
+                elif .reviewDecision == "CHANGES_REQUESTED" then "changes requested"
+                elif (["Charter/rules", "CI/checks"]
+                  - [$checks[] | select(.result == "SUCCESS") | .name]) != [] then "required checks have not passed"
+                elif any($checks[]; .result | IN("SUCCESS", "SKIPPED", "NEUTRAL") | not) then "another check has not passed"
+                else "ready" end)]
+            | @tsv' prs.json > ready.tsv
+
+          merged_for=""
+          while IFS=$'\t' read -r number commit branch author state; do
+            if [ "$state" != ready ]; then
+              echo "#$number waits: $state"
+              continue
+            fi
+            open=$(gh api graphql -F owner="$OWNER" -F name="${GH_REPO#*/}" -F number="$number" -f query='
+              query($owner: String!, $name: String!, $number: Int!) {
+                repository(owner: $owner, name: $name) {
+                  pullRequest(number: $number) { reviewThreads(first: 100) { nodes { isResolved } } }
+                }
+              }' --jq '[.data.repository.pullRequest.reviewThreads.nodes[] | select(.isResolved | not)] | length')
+            if [ "$open" -ne 0 ]; then
+              echo "#$number waits: $open unresolved conversations"
+              continue
+            fi
+            # A hotfix coming back from main keeps its history. Everything else is one commit.
+            method=--squash
+            if [ "$branch" = main ]; then method=--merge; fi
+            if result=$(gh pr merge "$number" "$method" --match-head-commit "$commit" 2>&1 < /dev/null); then
+              echo "#$number merged"
+              merged_for=$author
+            else
+              echo "::warning::#$number could not be merged: $(head -n 1 <<< "$result")"
+            fi
+          done < ready.tsv
+
+          if [ -n "$merged_for" ]; then
+            # Bots have no profile to name, so their merges count as the owner's.
+            if [[ ! "$merged_for" =~ ^[A-Za-z0-9-]+$ ]]; then merged_for=$OWNER; fi
+            gh workflow run promote.yml --ref development -f actor="$merged_for"
+          fi
