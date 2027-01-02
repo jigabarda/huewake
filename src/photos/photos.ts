@@ -2,17 +2,13 @@ import { ImageFormat, Skia } from "@shopify/react-native-skia";
 import { randomUUID } from "expo-crypto";
 import { Directory, File, Paths } from "expo-file-system";
 import { ImageManipulator, type ImageRef, SaveFormat } from "expo-image-manipulator";
+import { GRAY_ROW } from "@/alive/look";
 import { HuewakeError } from "@/data/db";
 import type { Photo } from "@/data/store";
 
 const LONG_SIDE = 2048;
 const BOARD_SIDE = 768;
-// Gray, flat, and slightly bright: how a goal looks before its first step.
-const GRAY = (() => {
-  const k = 0.62, lift = 0.29;
-  const row = [k * 0.2126, k * 0.7152, k * 0.0722, 0, lift];
-  return [...row, ...row, ...row, 0, 0, 0, 1, 0];
-})();
+const GRAY = [...GRAY_ROW, ...GRAY_ROW, ...GRAY_ROW, 0, 0, 0, 1, 0];
 
 const folder = new Directory(Paths.document, "photos");
 const unfinished = new Directory(Paths.cache, "adding");

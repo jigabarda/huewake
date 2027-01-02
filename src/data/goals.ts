@@ -11,13 +11,15 @@ export type Goal = {
   target: string | null;
   /** When it was marked as done. Only counts while it has no steps. */
   doneAt: number | null;
+  /** When reaching it was celebrated, or null. */
+  celebratedAt: number | null;
   steps: readonly Step[];
   createdAt: number;
   updatedAt: number;
 };
 export type GoalWords = { title: string; reason: string; target: string | null };
 
-type GoalRow = { id: string; item_id: string; title: string; reason: string; target: string | null; done_at: number | null; created_at: number; updated_at: number };
+type GoalRow = { id: string; item_id: string; title: string; reason: string; target: string | null; done_at: number | null; celebrated_at: number | null; created_at: number; updated_at: number };
 type StepRow = { id: string; goal_id: string; text: string; position: number; done_at: number | null; created_at: number; updated_at: number };
 
 export const MAX_GOAL_TITLE = 80;
@@ -51,7 +53,7 @@ export function createGoals(db: Db, { now, newId }: { now: () => number; newId: 
       steps.set(row.goal_id, list);
     }
     return db.all<GoalRow>(`SELECT g.* FROM goals g ${where}`, value).map((r) => ({
-      id: r.id, itemId: r.item_id, title: r.title, reason: r.reason, target: r.target, doneAt: r.done_at, steps: steps.get(r.id) ?? [], createdAt: r.created_at, updatedAt: r.updated_at,
+      id: r.id, itemId: r.item_id, title: r.title, reason: r.reason, target: r.target, doneAt: r.done_at, celebratedAt: r.celebrated_at, steps: steps.get(r.id) ?? [], createdAt: r.created_at, updatedAt: r.updated_at,
     }));
   }
 
@@ -89,6 +91,15 @@ export function createGoals(db: Db, { now, newId }: { now: () => number; newId: 
       const time = now();
       db.run("UPDATE goals SET done_at = ?, updated_at = ? WHERE id = ?", done ? time : null, time, id);
       changed();
+    },
+
+    /** Remembers that reaching this goal was celebrated. Returns false when it already was. */
+    celebrate(id: string): boolean {
+      if (db.all("SELECT 1 FROM goals WHERE id = ? AND celebrated_at IS NULL", id).length === 0) return false;
+      const time = now();
+      db.run("UPDATE goals SET celebrated_at = ?, updated_at = ? WHERE id = ?", time, time, id);
+      changed();
+      return true;
     },
 
     /** Deletes a goal and its steps. The picture stays on the board. */
