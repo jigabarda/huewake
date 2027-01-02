@@ -1,0 +1,102 @@
+name: Promote
+
+# Owned by the project charter. Change it there; updates replace this file.
+# After anything merges into development, open a draft pull request to main,
+# or refresh the change list on the one that is already open.
+on:
+  push:
+    branches: [development]
+  # The Merge workflow starts it this way, and names whose change it merged.
+  workflow_dispatch:
+    inputs:
+      actor:
+        description: Account the promotion is on behalf of
+        required: false
+
+permissions:
+  contents: read
+  pull-requests: write
+
+concurrency:
+  group: promote
+  cancel-in-progress: false
+
+jobs:
+  promotion-pr:
+    if: github.ref == 'refs/heads/development'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      # github-actions[bot] is the author. The description names who it acts for.
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      ACTOR: ${{ inputs.actor || github.actor }}
+    steps:
+      - name: Open or refresh the promotion pull request
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          gh api "repos/$GH_REPO/compare/main...development" > compare.json
+          if [ "$(jq '.files | length' compare.json)" -eq 0 ]; then
+            echo "development has nothing new for main."
+            exit 0
+          fi
+
+          # One line per commit. The zero-width space stops "@name" from notifying people.
+          jq -r '.commits[] | select(.parents | length == 1)
+            | "- " + (.commit.message | split("\n")[0] | gsub("@"; "@\u200b"))' \
+            compare.json > changes.md
+
+          number=$(gh pr list --base main --head development --state open \
+            --json number,isCrossRepository \
+            --jq '[.[] | select(.isCrossRepository | not)][0].number // empty')
+
+          if [ -n "$number" ]; then
+            # New changes need a fresh look, and CI starts again when the owner marks it ready.
+            if [ "$(gh pr view "$number" --json isDraft --jq .isDraft)" = false ]; then
+              gh pr ready "$number" --undo ||
+                echo "::warning::PR #$number could not go back to draft. Do that by hand, then mark it ready again."
+            fi
+            gh pr view "$number" --json body --jq .body | tr -d '\r' > old.md
+            if ! grep -qx '<!-- changes:start -->' old.md || ! grep -qx '<!-- changes:end -->' old.md; then
+              echo "::warning::PR #$number has no change-list markers, so its description was left alone."
+              exit 0
+            fi
+            awk '
+              $0 == "<!-- changes:start -->" { print; while ((getline line < "changes.md") > 0) print line; skip = 1; next }
+              $0 == "<!-- changes:end -->" { skip = 0 }
+              !skip
+            ' old.md > body.md
+            gh pr edit "$number" --body-file body.md
+            exit 0
+          fi
+
+          {
+            echo "On behalf of @$ACTOR"
+            echo
+            echo '## Summary'
+            echo
+            echo 'Promotes the changes below from `development` to `main`.'
+            echo
+            echo '## Changes'
+            echo
+            echo '<!-- changes:start -->'
+            cat changes.md
+            echo '<!-- changes:end -->'
+            echo
+            echo '## Before marking this ready'
+            echo
+            echo '- [ ] The changes work together on `development`'
+            echo '- [ ] Migrations and new settings are ready for release'
+            echo '- [ ] The rollback plan is written below'
+            echo
+            echo '## Risk and rollback'
+            echo
+            echo '_To be completed before this is marked ready._'
+            echo
+            echo 'CI runs when this is marked ready for review. Merge with a merge commit, not a squash.'
+          } > body.md
+
+          gh pr create --draft --base main --head development \
+            --title "chore(release): promote development to main" --body-file body.md
