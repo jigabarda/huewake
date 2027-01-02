@@ -27,7 +27,14 @@
     },
     "plugins": [
       "expo-router",
-      "expo-sqlite"
+      "expo-sqlite",
+      "expo-image",
+      "expo-font",
+      ["expo-image-picker", {
+        "photosPermission": "Huewake adds the photos you choose to your boards. They stay on this phone.",
+        "cameraPermission": "Huewake uses the camera when you take a photo for a board. It stays on this phone.",
+        "microphonePermission": false
+      }]
     ],
     "experiments": {
       "typedRoutes": true
