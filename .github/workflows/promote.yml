@@ -6,6 +6,12 @@ name: Promote
 on:
   push:
     branches: [development]
+  # The Merge workflow starts it this way, and names whose change it merged.
+  workflow_dispatch:
+    inputs:
+      actor:
+        description: Account the promotion is on behalf of
+        required: false
 
 permissions:
   contents: read
@@ -17,13 +23,14 @@ concurrency:
 
 jobs:
   promotion-pr:
+    if: github.ref == 'refs/heads/development'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     env:
       # github-actions[bot] is the author. The description names who it acts for.
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
-      ACTOR: ${{ github.actor }}
+      ACTOR: ${{ inputs.actor || github.actor }}
     steps:
       - name: Open or refresh the promotion pull request
         shell: bash
@@ -46,6 +53,11 @@ jobs:
             --jq '[.[] | select(.isCrossRepository | not)][0].number // empty')
 
           if [ -n "$number" ]; then
+            # New changes need a fresh look, and CI starts again when the owner marks it ready.
+            if [ "$(gh pr view "$number" --json isDraft --jq .isDraft)" = false ]; then
+              gh pr ready "$number" --undo ||
+                echo "::warning::PR #$number could not go back to draft. Do that by hand, then mark it ready again."
+            fi
             gh pr view "$number" --json body --jq .body | tr -d '\r' > old.md
             if ! grep -qx '<!-- changes:start -->' old.md || ! grep -qx '<!-- changes:end -->' old.md; then
               echo "::warning::PR #$number has no change-list markers, so its description was left alone."
