@@ -68,9 +68,11 @@ Color cards offer eight colors: `#1F7F86`, `#E3A62F`, `#C8553D`, `#5B7F4A`, `#3F
 | 0% | No color, low contrast, slightly bright | Flat | None |
 | 1 to 49% | Color and contrast rise with each step | Flat | None |
 | 50 to 99% | Mostly full color, still rising | Lifted | The picture drifts slowly inside its border |
-| 100% | Full color | High, with a warm glow around the print | One celebration, then a slow drift and a glow that gently rises and falls |
+| 100% | Full color | High, with a warm glow on the table beneath all prints | One celebration, then a slow drift and a glow that gently rises and falls |
 
-The prototype sets the exact color and contrast values, tested on real photos, including dark ones and ones that are already black and white. For those, depth, movement, and the caption carry the meaning.
+Steps must look different from each other, so color rises slowly at first and faster near the end: 15% at a quarter done, 40% at half, 70% at three quarters, and 100% when finished. Photos that are already black and white cannot show this, so depth, movement, and the caption carry the meaning.
+
+Shadows and the glow are soft pictures made in advance and stretched to fit. A blur is never drawn live, because it was the main cause of slow movement in the prototype.
 
 ## Motion
 
@@ -129,4 +131,5 @@ Nothing is built yet. Each row gets a location when its component is added.
 
 | Date | Change | Reason |
 | --- | --- | --- |
+| 2027-01-02 | Glow moved beneath all prints, stages set further apart, shadows made in advance | Found in the 30-photo prototype |
 | 2027-01-02 | First version, from the direction "Print table" | Chosen and approved by the owner |
