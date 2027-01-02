@@ -40,6 +40,29 @@ export const VERSIONS: readonly string[] = [
   CREATE INDEX items_board ON items(board_id, layer);
   CREATE INDEX items_photo ON items(photo_id);
   `,
+  // A goal may outlive its item for a while, so undo can bring both back. That is why item_id is not a foreign key.
+  `
+  CREATE TABLE goals (
+    id TEXT PRIMARY KEY,
+    item_id TEXT NOT NULL UNIQUE,
+    title TEXT NOT NULL CHECK (title <> ''),
+    reason TEXT NOT NULL,
+    target TEXT CHECK (target GLOB '[0-9][0-9][0-9][0-9]-[01][0-9]'),
+    done_at INTEGER,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL
+  ) STRICT;
+  CREATE TABLE steps (
+    id TEXT PRIMARY KEY,
+    goal_id TEXT NOT NULL REFERENCES goals(id) ON DELETE CASCADE,
+    text TEXT NOT NULL CHECK (text <> ''),
+    position INTEGER NOT NULL,
+    done_at INTEGER,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL
+  ) STRICT;
+  CREATE INDEX steps_goal ON steps(goal_id, position);
+  `,
 ];
 
 /** Brings the database up to date. Each version is saved whole or not at all. */

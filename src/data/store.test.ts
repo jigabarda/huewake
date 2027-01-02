@@ -139,10 +139,10 @@ test("a photo is forgotten only when nothing uses it", () => {
   const item: Item = { ...base, kind: "photo", photoId: used.id };
   store.apply(id, { before: [], after: [item] });
   assert.deepEqual([...store.photos(id).values()], [used]);
-  assert.deepEqual([...store.forgetUnusedPhotos()], ["used.jpg"]);
+  assert.deepEqual([...store.forgetUnused()], ["used.jpg"]);
   assert.throws(() => store.apply(id, { before: [], after: [{ ...item, id: "q", photoId: spare.id }] }));
   store.deleteBoard(id);
-  assert.equal(store.forgetUnusedPhotos().size, 0);
+  assert.equal(store.forgetUnused().size, 0);
 });
 
 test("a photo's file name cannot point outside the photo folder", () => {

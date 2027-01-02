@@ -4,29 +4,32 @@ import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import { AccessibilityInfo, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { BoardItem, type Place } from "@/board/board-item";
-import { itemName, openSpot, printAspect, startWidth, textAspect, topLayer } from "@/board/layout";
-import { CameraDeniedSheet, colorName, ColorSheet, ItemsSheet, PhotoSheet } from "@/board/sheets";
+import { openSpot, printAspect, startWidth, textAspect, topLayer } from "@/board/layout";
+import { CameraDeniedSheet, ColorSheet, ItemsSheet, nameOf, PhotoSheet } from "@/board/sheets";
 import { Stage } from "@/board/stage";
-import { explain, useBoard } from "@/board/use-board";
+import { useBoard } from "@/board/use-board";
 import { IconButton } from "@/components/button";
+import { explain } from "@/components/explain";
 import { Message } from "@/components/message";
 import { Notice } from "@/components/notice";
 import { TextSheet } from "@/components/sheet";
+import { MAX_GOAL_TITLE } from "@/data/goals";
 import { cleanText, type Item, keepOnPage, type LayerMove, MAX_TEXT, MAX_WIDTH, MIN_WIDTH, moveLayer } from "@/data/items";
 import { phoneStore } from "@/data/phone-store";
 import { useTheme } from "@/design/theme";
 import { space, type } from "@/design/tokens";
+import { GoalSheet } from "@/goals/goal-sheet";
 import { forgetPicked, fromCamera, fromGallery } from "@/photos/add";
 import { savePhoto } from "@/photos/photos";
 
-type Open = "photo" | "camera denied" | "text" | "color" | "items" | "edit" | null;
+type Open = "photo" | "camera denied" | "text" | "color" | "items" | "edit" | "goal" | null;
 const STEP = 0.03;
 const TURN = Math.PI / 36; // 5 degrees
 
 export default function BoardScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const c = useTheme();
-  const { board, items, photos, edit, undo, canUndo, problem, setProblem, failures } = useBoard(id);
+  const { board, items, photos, goals, edit, undo, canUndo, problem, setProblem, failures } = useBoard(id);
   const [open, setOpen] = useState<Open>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [adjusting, setAdjusting] = useState(false);
@@ -34,25 +37,30 @@ export default function BoardScreen() {
   const selected = items.find((i) => i.id === selectedId);
 
   // Gestures end after the render they began in, so they look up the newest items.
-  const latest = useRef(items);
+  const latest = useRef({ items, goals, selectedId });
   useLayoutEffect(() => {
-    latest.current = items;
-  }, [items]);
+    latest.current = { items, goals, selectedId };
+  }, [items, goals, selectedId]);
+
+  const openGoal = useCallback((itemId: string) => router.push({ pathname: "/goal/[itemId]", params: { itemId } }), []);
 
   const change = useCallback((item: Item, to: Partial<Place> & { text?: string; aspect?: number; color?: string }) => {
     edit({ before: [item], after: [keepOnPage({ ...item, ...to } as Item)] });
   }, [edit]);
 
+  // The first tap selects. A second one opens the goal, or lets go of something that is not a goal.
   const press = useCallback((itemId: string) => {
-    setSelectedId((now) => (now === itemId ? null : itemId));
+    const again = latest.current.selectedId === itemId;
     setAdjusting(false);
-  }, []);
+    if (again && latest.current.goals.has(itemId)) openGoal(itemId);
+    else setSelectedId(again ? null : itemId);
+  }, [openGoal]);
   const pickUp = useCallback((itemId: string) => {
     setSelectedId(itemId);
     selectionAsync().catch(() => {});
   }, []);
   const place = useCallback((itemId: string, to: Place) => {
-    const item = latest.current.find((i) => i.id === itemId);
+    const item = latest.current.items.find((i) => i.id === itemId);
     if (item) change(item, to);
   }, [change]);
   const pressEmpty = useCallback(() => {
@@ -126,10 +134,11 @@ export default function BoardScreen() {
     </>
   ) : (
     <>
+      {goals.has(selected.id)
+        ? <IconButton showLabel icon="target" label="Open goal" onPress={() => openGoal(selected.id)} />
+        : <IconButton showLabel icon="target" label="Make goal" hint="Adds a goal and steps to it" onPress={() => setOpen("goal")} />}
       {selected.kind !== "photo" && <IconButton showLabel icon="pencil" label="Edit" onPress={() => setOpen("edit")} />}
-      <IconButton showLabel icon="move" label="Adjust" hint="Shows buttons to move, resize, and turn it" onPress={() => setAdjusting(true)} />
-      <IconButton showLabel icon="bring-to-front" label="Forward" disabled={!moveLayer(items, selected.id, "forward")} onPress={() => layer("forward")} />
-      <IconButton showLabel icon="send-to-back" label="Backward" disabled={!moveLayer(items, selected.id, "backward")} onPress={() => layer("backward")} />
+      <IconButton showLabel icon="move" label="Adjust" hint="Shows buttons to move, resize, turn, and layer it" onPress={() => setAdjusting(true)} />
       <IconButton showLabel icon="trash-2" label="Delete" onPress={remove} />
       <IconButton showLabel icon="check" label="Done" onPress={() => setSelectedId(null)} />
     </>
@@ -158,7 +167,7 @@ export default function BoardScreen() {
                 )}
                 {items.map((item) => (
                   <BoardItem
-                    key={item.id} item={item} photo={item.kind === "photo" ? photos.get(item.photoId) : undefined} label={itemName(item, items, colorName)} page={page} zoom={zoom}
+                    key={item.id} item={item} photo={item.kind === "photo" ? photos.get(item.photoId) : undefined} goal={goals.get(item.id)} label={nameOf(item, items, goals.get(item.id))} page={page} zoom={zoom}
                     selected={item.id === selectedId} failures={failures} onPress={press} onPickUp={pickUp} onPlace={place}
                   />
                 ))}
@@ -167,8 +176,8 @@ export default function BoardScreen() {
           </Stage>
         </View>
         <View pointerEvents="box-none" style={styles.notices}>
-          {adding && <Notice text={adding} />}
-          {problem && <Notice text={problem} onClose={() => setProblem(null)} />}
+          {adding && <Notice kind="working" text={adding} />}
+          {problem && <Notice kind="problem" text={problem} onClose={() => setProblem(null)} />}
         </View>
       </View>
       <View style={[styles.tools, { borderColor: c.divider }]}>{tools}</View>
@@ -180,6 +189,8 @@ export default function BoardScreen() {
             <IconButton showLabel icon="arrow-right" label="Right" disabled={selected.x >= 1} onPress={() => change(selected, { x: selected.x + STEP })} />
             <IconButton showLabel icon="arrow-up" label="Up" disabled={selected.y <= 0} onPress={() => change(selected, { y: selected.y - STEP / 2 })} />
             <IconButton showLabel icon="arrow-down" label="Down" disabled={selected.y >= 1} onPress={() => change(selected, { y: selected.y + STEP / 2 })} />
+            <IconButton showLabel icon="bring-to-front" label="Forward" disabled={!moveLayer(items, selected.id, "forward")} onPress={() => layer("forward")} />
+            <IconButton showLabel icon="send-to-back" label="Backward" disabled={!moveLayer(items, selected.id, "backward")} onPress={() => layer("backward")} />
           </View>
           <View style={styles.row}>
             <IconButton showLabel icon="minus" label="Smaller" disabled={selected.width <= MIN_WIDTH} onPress={() => change(selected, { width: selected.width / 1.1 })} />
@@ -193,7 +204,11 @@ export default function BoardScreen() {
 
       {open === "photo" && <PhotoSheet onGallery={() => void addPhotos(fromGallery)} onCamera={() => void addPhotos(fromCamera)} onClose={close} />}
       {open === "camera denied" && <CameraDeniedSheet onGallery={() => void addPhotos(fromGallery)} onClose={close} />}
-      {open === "items" && <ItemsSheet items={items} photos={photos} onClose={close} onPick={(itemId) => { setSelectedId(itemId); close(); }} />}
+      {open === "items" && <ItemsSheet items={items} photos={photos} goals={goals} onClose={close} onPick={(itemId) => { setSelectedId(itemId); close(); }} />}
+      {open === "goal" && selected && (
+        <GoalSheet title="Make this a goal" action="Save goal" start={{ title: selected.kind === "text" ? selected.text.replace(/\s+/g, " ").slice(0, MAX_GOAL_TITLE) : "", reason: "", target: null }} onClose={close}
+          onSave={(words) => { phoneStore().makeGoal(selected.id, words); close(); openGoal(selected.id); }} />
+      )}
       {open === "text" && (
         <TextSheet title="Add text" label="What do you want to remember?" action="Add text" lines={3} limit={MAX_TEXT} onClose={close}
           onSave={(words) => { const text = cleanText(words); if (add({ kind: "text", text }, textAspect(text), 0.4)) close(); }} />

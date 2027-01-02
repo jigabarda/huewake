@@ -1,14 +1,20 @@
 import { Linking, Pressable, StyleSheet, Text, View } from "react-native";
 import { Button } from "@/components/button";
 import { Sheet, SheetRow } from "@/components/sheet";
+import type { Goal } from "@/data/goals";
 import type { Item } from "@/data/items";
 import type { Photo } from "@/data/store";
 import { useTheme } from "@/design/theme";
 import { cardColors, radius, space, touch, type } from "@/design/tokens";
+import { progressWords } from "@/goals/progress";
 import { Card } from "./card";
 import { itemName } from "./layout";
 
 export const colorName = (value: string): string => cardColors.find((color) => color.value === value)?.name ?? "Color";
+
+/** An item in words, with its goal and how far that is. */
+export const nameOf = (item: Item, items: readonly Item[], goal: Goal | undefined): string =>
+  itemName(item, items, colorName) + (goal ? `. Goal: ${goal.title}. ${progressWords(goal)}` : "");
 
 export function PhotoSheet({ onGallery, onCamera, onClose }: { onGallery: () => void; onCamera: () => void; onClose: () => void }) {
   return (
@@ -50,11 +56,11 @@ export function ColorSheet({ title, current, onPick, onClose }: { title: string;
 }
 
 /** Everything on the board in words, for finding what is covered and for screen readers. The front comes first. */
-export function ItemsSheet({ items, photos, onPick, onClose }: { items: readonly Item[]; photos: ReadonlyMap<string, Photo>; onPick: (id: string) => void; onClose: () => void }) {
+export function ItemsSheet({ items, photos, goals, onPick, onClose }: { items: readonly Item[]; photos: ReadonlyMap<string, Photo>; goals: ReadonlyMap<string, Goal>; onPick: (id: string) => void; onClose: () => void }) {
   return (
     <Sheet title="On this board" onClose={onClose}>
       {[...items].reverse().map((item, at) => (
-        <SheetRow key={item.id} label={itemName(item, items, colorName)} detail={at === 0 ? "In front" : at === items.length - 1 ? "At the back" : undefined} onPress={() => onPick(item.id)}
+        <SheetRow key={item.id} label={nameOf(item, items, goals.get(item.id))} detail={at === 0 ? "In front" : at === items.length - 1 ? "At the back" : undefined} onPress={() => onPick(item.id)}
           left={<View style={styles.thumb}><Card small item={item} photo={item.kind === "photo" ? photos.get(item.photoId) : undefined} width={Math.min(40, 48 / item.aspect)} /></View>} />
       ))}
     </Sheet>

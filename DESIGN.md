@@ -98,16 +98,20 @@ A row without a location is not built yet.
 | --- | --- | --- | --- |
 | Button | `src/components/button.tsx` | main, plain | default, pressed, focus, disabled, loading |
 | Icon button | `src/components/button.tsx` | icon only, with its name below | default, pressed, focus, disabled |
-| Text field | `src/components/sheet.tsx` | one line, several lines | default, focus, error |
+| Text field | `src/components/field.tsx` | one line, several lines | default, focus, error |
 | Sheet | `src/components/sheet.tsx` | menu, form, confirmation | open, with an error |
 | Full-screen message | `src/components/message.tsx` | empty, error | default |
-| Notice | `src/components/notice.tsx` | working, problem | shown, closed |
-| Print | `src/board/card.tsx`, `src/board/board-item.tsx` | photo, text card, color card | selected, held, photo missing. Four progress stages come with goals |
+| Notice | `src/components/notice.tsx` | working, problem, done with Undo | shown, closed |
+| Print | `src/board/card.tsx`, `src/board/board-item.tsx` | photo, text card, color card | selected, held, photo missing, goal with its progress in words. The four progress stages are not built yet |
 | Page | `src/board/stage.tsx` | default | whole, enlarged, empty board |
 | Item controls | `src/app/board/[id].tsx` | move, size, turn, layer | default, pressed, disabled at a limit |
 | Board preview | `src/board/board-preview.tsx` | default | default, pressed, focus, empty board |
-| Step row | | to do, done | default, pressed, focus, being reordered |
+| Step row | `src/goals/step-row.tsx` | to do, done | default, pressed, focus. Steps move with buttons, not by dragging |
+| Goal form | `src/goals/goal-sheet.tsx` | new, edit | default, choosing a month, with an error |
+| Goal screen | `src/app/goal/[itemId].tsx` | with steps, without steps | not started, some done, done, goal is gone |
 
+- The first tap on something selects it. A second tap opens its goal.
+- A goal is planned for a month, not a day.
 - Undo is a button at the top of a board and is always in the same place. Sheets cover it, and messages never do.
 - Deleting one item happens at once, because Undo brings it back. Deleting a board asks first.
 - Icons are one set of outlined line icons (Lucide, as a font), 24 in size and 2 thick, always with a label or a screen reader name.

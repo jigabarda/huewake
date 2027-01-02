@@ -22,7 +22,7 @@ function start(): string | null {
   try {
     const store = phoneStore();
     try {
-      clearUnused(store.forgetUnusedPhotos());
+      clearUnused(store.forgetUnused());
     } catch {
       // Leftover files only take up space. They are tried again at the next start.
     }
