@@ -1,0 +1,30 @@
+{
+  "expo": {
+    "name": "Huewake",
+    "slug": "huewake",
+    "description": "A vision board that comes alive",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "scheme": "huewake",
+    "userInterfaceStyle": "automatic",
+    "platforms": ["android", "ios"],
+    "android": {
+      "package": "com.jigabarda.huewake",
+      "allowBackup": false,
+      "blockedPermissions": [
+        "android.permission.INTERNET",
+        "android.permission.SYSTEM_ALERT_WINDOW",
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE"
+      ]
+    },
+    "ios": {
+      "bundleIdentifier": "com.jigabarda.huewake",
+      "supportsTablet": false
+    },
+    "plugins": ["expo-router"],
+    "experiments": {
+      "typedRoutes": true
+    }
+  }
+}

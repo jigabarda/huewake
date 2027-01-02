@@ -1,0 +1,60 @@
+name: Charter
+
+# Owned by the project charter. Change it there; updates replace this file.
+# Drafts are skipped. Marking a pull request ready for review starts CI.
+on:
+  pull_request:
+    branches: [development, main]
+    types: [opened, synchronize, reopened, ready_for_review]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: charter-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  rules:
+    if: ${{ !github.event.pull_request.draft }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      BASE: ${{ github.base_ref }}
+      HEAD: ${{ github.head_ref }}
+      TITLE: ${{ github.event.pull_request.title }}
+    steps:
+      - name: Check branch and title
+        shell: bash
+        run: |
+          types='feat|fix|chore|docs|refactor|test|perf|ci|ai|hotfix'
+          if [ "$BASE" = main ]; then
+            if [ "$HEAD" != development ] && [[ ! "$HEAD" =~ ^hotfix/ ]]; then
+              echo "::error::Only development and hotfix/* may merge into main."
+              exit 1
+            fi
+          fi
+          # "main" is allowed here so a hotfix can be brought back into development.
+          if [ "$HEAD" != development ] && [ "$HEAD" != main ] && [[ ! "$HEAD" =~ ^dependabot/ ]] &&
+             [[ ! "$HEAD" =~ ^($types)/[a-z0-9]+(-[a-z0-9]+)*$ ]]; then
+            echo "::error::Name branches <type>/<short-description>, for example feat/password-reset."
+            exit 1
+          fi
+          pattern='^(feat|fix|chore|docs|refactor|test|perf|ci|build|revert)(\([a-z0-9-]+\))?!?: .+'
+          if [[ ! "$TITLE" =~ $pattern ]]; then
+            echo "::error::Title pull requests <type>(<scope>): <what changes>."
+            exit 1
+          fi
+
+  # Blocks new packages with serious known vulnerabilities or strong copyleft licenses.
+  # GitHub offers this for public repositories; private ones need a paid add-on.
+  dependencies:
+    if: ${{ !github.event.pull_request.draft && !github.event.repository.private }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
+        with:
+          fail-on-severity: high
+          deny-licenses: GPL-2.0-only, GPL-2.0-or-later, GPL-3.0-only, GPL-3.0-or-later, AGPL-3.0-only, AGPL-3.0-or-later, SSPL-1.0
+          allow-dependencies-licenses: pkg:npm/node-forge

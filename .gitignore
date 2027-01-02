@@ -1,0 +1,32 @@
+# Secrets
+.env
+.env.*
+!.env.example
+*.jks
+*.keystore
+*.p8
+*.p12
+*.key
+*.pem
+
+# Dependencies and builds
+node_modules/
+.expo/
+dist/
+expo-env.d.ts
+/android
+/ios
+*.apk
+*.aab
+*.ipa
+*.tsbuildinfo
+coverage/
+
+# Boards and photos exported from the app
+*.huewake
+*.db
+*.db-*
+/backups/
+
+*.log
+.DS_Store

@@ -1,0 +1,132 @@
+# Design system
+
+**Status:** agreed with the owner on 2027-01-02. The prototype may still adjust the fade values, and changes are listed at the end.
+
+## Direction
+
+- **For:** people who like vision boards but lose touch with them after a week. They open the app for a minute, often in the evening, to look at what they want and tick off a small step.
+- **Feels:** modern, calm, tactile
+- **Does not feel:** busy, childish, like a productivity tool
+- **References:** instant photo prints, for the white border with a caption. A photographer's gray card, for a neutral ground that does not tint the colors next to it. Red pencil marks on contact sheets, for showing which pictures have been worked on.
+- **Signature:** the developing print. A goal's picture starts as a pale gray print and develops into full color as steps are done. Nothing else in the app fades this way, so gray always means "not there yet".
+
+## Color
+
+Use the role in code, never the raw value. Grays are neutral on purpose: the pictures are the main color on screen.
+
+| Role | Light | Dark | Used for |
+| --- | --- | --- | --- |
+| `background` | `#D2D2CF` | `#222221` | Screen |
+| `table` | `#C4C4C1` | `#2C2C2B` | The board's page, under the prints |
+| `surface` | `#F7F7F5` | `#333332` | Sheets, menus, inputs |
+| `print` | `#FCFCFA` | `#F4F4F1` | Print borders and text cards. Stays white in dark, like real paper |
+| `onPrint`, `onPrintMuted` | `#1B1B1A`, `#4A4A48` | same | Captions on a print, in both themes |
+| `text` | `#1B1B1A` | `#F2F2F0` | Main text |
+| `textMuted` | `#4A4A48` | `#B9B9B5` | Secondary text |
+| `divider` | `#A9A9A6` | `#4A4A48` | Lines between rows. Never the only edge of a control |
+| `control` | `#5F5F5C` | `#9A9A96` | Outlines of inputs, checkboxes, and secondary buttons |
+| `action`, `onAction` | `#1B1B1A`, `#F7F7F5` | `#F2F2F0`, `#333332` | Main button |
+| `mark`, `onMark` | `#961A16`, `#FFFFFF` | `#FF8A7F`, `#2A0806` | Progress only: completed steps and "Done". On a print, always the light value |
+| `focus` | `#1B1B1A` | `#F2F2F0` | Focus ring, 3 wide with a gap of 2 |
+| `notice` | `#6B4300` | `#F2C879` | Errors and warnings, always with an icon and words |
+
+Text is at least 4.5:1 on every ground it is used on, and control outlines at least 3:1.
+
+**Red means progress, not danger.** Deleting uses the `action` color with a bin icon, the word "Delete", and a confirmation that names what will be lost.
+
+Color cards offer eight colors: `#1F7F86`, `#E3A62F`, `#C8553D`, `#5B7F4A`, `#3F5F8C`, `#D9A3A0`, `#E9E4D8`, `#2B2B2A`.
+
+## Type
+
+- **Family:** Instrument Sans for everything, in 400, 500, 600, and 700, bundled with the app. It is plain enough to sit beside photos, and slightly narrow, so captions fit on small prints.
+- **Missing characters:** the font has no peso sign and no emoji. Those fall back to the phone's own font.
+- **Scale (size/line):** 12/16, 14/20, 16/23, 20/26, 24/28, 28/32
+- **Roles:** screen title 24 bold, goal title 28 bold, body 16 regular, buttons and captions 14 semibold, caption details 12 medium
+- **Larger text:** the interface follows the phone's text size. Captions on prints scale with the board instead, and the item list shows the same words at full size.
+- **Line length:** 45 to 75 characters for reading text
+
+## Space, shape, and depth
+
+- **Spacing scale:** 4, 8, 12, 16, 24, 32, 48
+- **Layout:** one column with 24 at the sides. The board page is twice as tall as it is wide.
+- **Touch targets:** at least 48 by 48
+- **Radius:** 2 for prints and cards, 10 for buttons, inputs, and menus, 16 for the top of sheets, full for checkboxes
+- **Print border:** 4% of the print's width at the top and sides, and a taller strip with the caption below
+- **Elevation:** shadow shows how far a print has lifted off the table, and nothing else. Sheets use `surface` and a dimmed background.
+
+| Level | Shadow | Used for |
+| --- | --- | --- |
+| Flat | 1 down, 2 blur, 22% black | 0 to 49%, and items that are not goals |
+| Lifted | 10 down, 18 blur, 28% black | 50 to 99% |
+| High | 16 down, 28 blur, 34% black | 100% |
+| Held | 24 down, 36 blur, 36% black | The item being dragged |
+
+## Coming alive
+
+| Progress | Color | Depth | Movement |
+| --- | --- | --- | --- |
+| 0% | No color, low contrast, slightly bright | Flat | None |
+| 1 to 49% | Color and contrast rise with each step | Flat | None |
+| 50 to 99% | Mostly full color, still rising | Lifted | The picture drifts slowly inside its border |
+| 100% | Full color | High, with a warm glow around the print | One celebration, then a slow drift and a glow that gently rises and falls |
+
+The prototype sets the exact color and contrast values, tested on real photos, including dark ones and ones that are already black and white. For those, depth, movement, and the caption carry the meaning.
+
+## Motion
+
+| Token | Value | Used for |
+| --- | --- | --- |
+| `press` | 120 ms, ease-out | Buttons |
+| `pickUp` | spring, stiffness 260, damping 22 | Picking up and putting down an item, with a 3% scale |
+| `open` | spring, stiffness 180, damping 24 | A print growing from the board into the goal screen |
+| `develop` | 600 ms, ease-in-out | Color and depth changing after a step is ticked or unticked |
+| `celebrate` | 1600 ms, once per goal | The print lifts, its color blooms from the center, and it settles |
+| `drift` | 12 s loop, 2% of the picture's width | Goals at 50% or more |
+| `glow` | 6 s loop | Finished goals |
+
+- Gestures interrupt every animation, and the item continues from where it is.
+- Loops stop when off screen, when the app is in the background, and while an item is being dragged.
+- **Reduced motion:** no drift, glow loop, springs, or celebration movement. Changes become a 150 ms fade, and finished prints keep a still glow.
+
+## Components
+
+Nothing is built yet. Each row gets a location when its component is added.
+
+| Component | Variants | States to design |
+| --- | --- | --- |
+| Button | main, secondary, delete | default, pressed, focus, disabled, loading |
+| Icon button | plain | default, pressed, focus, disabled |
+| Text field | one line, several lines | default, focus, error, disabled |
+| Print | photo, text card, color card | four progress stages, selected, held, photo missing |
+| Item controls | move, size, turn, layer | default, pressed, disabled at a limit |
+| Step row | to do, done | default, pressed, focus, being reordered |
+| Sheet | menu, form, confirmation | open, with an error |
+| Board preview | default | default, pressed, empty board |
+| Full-screen message | empty, loading, error, permission denied | default |
+| Undo bar | default | shown, hidden |
+
+- Icons are one set of outlined line icons, 24 in size and 1.9 thick, always with a label or a screen reader name.
+- Tilt belongs to the user. New prints land straight, and the app never turns them by itself.
+
+## Voice
+
+- **Tone:** plain and warm, like a friend who remembers what you said. Never pushy about unfinished goals.
+- **Progress:** always in words too, such as "3 of 5 steps done", "Not started", or "Done"
+- **Buttons:** say what happens, such as "Add photo" or "Save goal"
+- **Errors:** what went wrong and what to do next, such as "This backup is incomplete. Your boards were not changed. Try exporting it again."
+- **Empty states:** what belongs here and how to add the first one, such as "This board is empty. Add a photo of something you want this year."
+- **Permission denied:** what still works, and how to change it, such as "Huewake can't use the camera. You can still add photos from your gallery, or allow the camera in Settings."
+- **Late goals:** the date is shown without blame, such as "Planned for March 2027"
+
+## Avoid
+
+- Purple-blue gradients, glass effects, and emoji as icons: they compete with the pictures
+- Streaks, scores, and badges: the picture is the reward
+- Colored or textured backgrounds behind a board: they change how the photos look
+- Fake tape, pins, and handwriting: the print is enough, and more would look like a scrapbook kit
+
+## Changes
+
+| Date | Change | Reason |
+| --- | --- | --- |
+| 2027-01-02 | First version, from the direction "Print table" | Chosen and approved by the owner |
