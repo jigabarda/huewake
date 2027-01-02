@@ -31,7 +31,11 @@ function toItem(r: ItemRow): Item {
 /** The only way screens read or change what is saved. */
 export function createStore(db: Db, { now, newId }: Tools) {
   const listeners = new Set<() => void>();
-  const changed = () => listeners.forEach((tell) => tell());
+  let version = 0;
+  const changed = () => {
+    version += 1;
+    listeners.forEach((tell) => tell());
+  };
 
   const boards = (): Board[] =>
     db.all<BoardRow>("SELECT * FROM boards ORDER BY position, id").map((r) => ({ id: r.id, title: r.title, position: r.position, createdAt: r.created_at, updatedAt: r.updated_at }));
@@ -56,6 +60,8 @@ export function createStore(db: Db, { now, newId }: Tools) {
   return {
     newId,
     now,
+    /** Goes up with every saved change. */
+    version: () => version,
     /** Calls `tell` after every saved change. Returns a function that stops it. */
     subscribe(tell: () => void): () => void {
       listeners.add(tell);

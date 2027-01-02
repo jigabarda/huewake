@@ -92,22 +92,25 @@ Shadows and the glow are soft pictures made in advance and stretched to fit. A b
 
 ## Components
 
-Nothing is built yet. Each row gets a location when its component is added.
+A row without a location is not built yet.
 
-| Component | Variants | States to design |
-| --- | --- | --- |
-| Button | main, secondary, delete | default, pressed, focus, disabled, loading |
-| Icon button | plain | default, pressed, focus, disabled |
-| Text field | one line, several lines | default, focus, error, disabled |
-| Print | photo, text card, color card | four progress stages, selected, held, photo missing |
-| Item controls | move, size, turn, layer | default, pressed, disabled at a limit |
-| Step row | to do, done | default, pressed, focus, being reordered |
-| Sheet | menu, form, confirmation | open, with an error |
-| Board preview | default | default, pressed, empty board |
-| Full-screen message | empty, loading, error, permission denied | default |
-| Undo bar | default | shown, hidden |
+| Component | Location | Variants | States to design |
+| --- | --- | --- | --- |
+| Button | `src/components/button.tsx` | main, plain | default, pressed, focus, disabled, loading |
+| Icon button | `src/components/button.tsx` | icon only, with its name below | default, pressed, focus, disabled |
+| Text field | `src/components/sheet.tsx` | one line, several lines | default, focus, error |
+| Sheet | `src/components/sheet.tsx` | menu, form, confirmation | open, with an error |
+| Full-screen message | `src/components/message.tsx` | empty, error | default |
+| Notice | `src/components/notice.tsx` | working, problem | shown, closed |
+| Print | `src/board/card.tsx`, `src/board/board-item.tsx` | photo, text card, color card | selected, held, photo missing. Four progress stages come with goals |
+| Page | `src/board/stage.tsx` | default | whole, enlarged, empty board |
+| Item controls | `src/app/board/[id].tsx` | move, size, turn, layer | default, pressed, disabled at a limit |
+| Board preview | `src/board/board-preview.tsx` | default | default, pressed, focus, empty board |
+| Step row | | to do, done | default, pressed, focus, being reordered |
 
-- Icons are one set of outlined line icons, 24 in size and 1.9 thick, always with a label or a screen reader name.
+- Undo is a button at the top of a board and is always in the same place. Sheets cover it, and messages never do.
+- Deleting one item happens at once, because Undo brings it back. Deleting a board asks first.
+- Icons are one set of outlined line icons (Lucide, as a font), 24 in size and 2 thick, always with a label or a screen reader name.
 - Tilt belongs to the user. New prints land straight, and the app never turns them by itself.
 
 ## Voice
@@ -131,5 +134,6 @@ Nothing is built yet. Each row gets a location when its component is added.
 
 | Date | Change | Reason |
 | --- | --- | --- |
+| 2027-01-02 | Undo became a button at the top of a board instead of a bar, and short notices were added | Undo stays in reach after several edits |
 | 2027-01-02 | Glow moved beneath all prints, stages set further apart, shadows made in advance | Found in the 30-photo prototype |
 | 2027-01-02 | First version, from the direction "Print table" | Chosen and approved by the owner |
