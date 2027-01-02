@@ -3,6 +3,7 @@ name: Merge
 # Owned by the project charter. Change it there; updates replace this file.
 # Merges pull requests into development once every check passes. No review is needed there;
 # a person reviews the promotion to main. Keep a pull request as a draft to hold it back.
+# Dependabot's patch and minor updates merge too. Its major updates wait for the owner.
 #
 # It runs from the default branch, development, so a pull request cannot change its own gate.
 # GitHub also refuses to let it merge changes to workflow files. An agent or the owner does those.
@@ -82,6 +83,21 @@ jobs:
             if [ "$open" -ne 0 ]; then
               echo "#$number waits: $open unresolved conversations"
               continue
+            fi
+            # Dependabot records the size of each update in its commit. Its titles and group names can
+            # hide a major one, so every package has to be listed as patch or minor.
+            if [ "$author" = app/dependabot ]; then
+              size=$(gh pr view "$number" --json commits < /dev/null | jq -r '
+                [.commits[].messageBody | split("\n")[] | rtrimstr("\r")]
+                | (map(select(startswith("- dependency-name:"))) | length) as $packages
+                | (map(select(test("^ +update-type: version-update:semver-(patch|minor)$"))) | length) as $small
+                | if any(.[]; test("^ +update-type: version-update:semver-major$")) then "major"
+                  elif $packages > 0 and $packages == $small then "small"
+                  else "unknown" end')
+              if [ "$size" != small ]; then
+                echo "::notice::#$number waits for the owner: $size dependency update"
+                continue
+              fi
             fi
             # A hotfix coming back from main keeps its history. Everything else is one commit.
             method=--squash
